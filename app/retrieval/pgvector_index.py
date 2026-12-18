@@ -86,7 +86,7 @@ class PgVectorHybridIndex:
                             ch.category,
                             ch.chunk_index,
                             ch.text,
-                            ch.sha256,
+                            ch.content_sha256,
                             vec_literal,
                         ),
                     )
@@ -199,7 +199,7 @@ class PgVectorHybridIndex:
                 category=row[4],
                 chunk_index=int(row[5]),
                 text=row[6],
-                sha256=row[7],
+                content_sha256=row[7],
             )
             results.append(
                 RetrievedChunk(

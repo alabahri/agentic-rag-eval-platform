@@ -43,7 +43,10 @@ class PgVectorHybridIndex:
     def ensure_schema(self) -> None:
         ddl = MIGRATION_PATH.read_text(encoding="utf-8")
         with self._connect(autocommit=True) as conn:
-            conn.execute(ddl)
+            with conn.cursor() as cur:
+                cur.execute(ddl)
+                while cur.nextset():
+                    pass
 
     @property
     def chunk_count(self) -> int:
@@ -128,9 +131,9 @@ class PgVectorHybridIndex:
         lexical AS (
           SELECT
             c.chunk_id,
-            (ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) * 20.0)::float8 AS bm25_score,
+            (1.0 + ts_rank(c.tsv, plainto_tsquery('english', %s)) * 10.0)::float8 AS bm25_score,
             ROW_NUMBER() OVER (
-              ORDER BY ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) DESC
+              ORDER BY ts_rank(c.tsv, plainto_tsquery('english', %s)) DESC
             ) AS bm25_rank
           FROM document_chunks c
           WHERE (%s::text IS NULL OR c.category = %s::text)
@@ -141,13 +144,13 @@ class PgVectorHybridIndex:
         fused AS (
           SELECT
             COALESCE(d.chunk_id, l.chunk_id) AS chunk_id,
-            COALESCE(l.bm25_score, 0.0) AS bm25_score,
-            COALESCE(d.vector_score, 0.0) AS vector_score,
+            COALESCE(l.bm25_score, 0.0)::float8 AS bm25_score,
+            COALESCE(d.vector_score, 0.0)::float8 AS vector_score,
             l.bm25_rank,
             d.vector_rank,
             (
-              COALESCE(%s::float8 / (%s + l.bm25_rank), 0.0) +
-              COALESCE(%s::float8 / (%s + d.vector_rank), 0.0)
+              COALESCE(%s::float8 / (%s::int + l.bm25_rank), 0.0) +
+              COALESCE(%s::float8 / (%s::int + d.vector_rank), 0.0)
             )::float8 AS rrf_score
           FROM dense d
           FULL OUTER JOIN lexical l ON d.chunk_id = l.chunk_id

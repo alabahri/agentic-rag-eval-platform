@@ -34,14 +34,28 @@ class QueryRequest(BaseModel):
 def create_app(*, seed_corpus: bool = True) -> FastAPI:
     settings = get_settings()
     embedder = DeterministicHashEmbedder(dim=settings.vector_dim)
-    index = HybridSearchIndex(
-        embedder=embedder,
-        rrf_k=settings.rrf_k,
-        bm25_weight=settings.bm25_weight,
-        vector_weight=settings.vector_weight,
-        chunk_size=settings.chunk_size_chars,
-        chunk_overlap=settings.chunk_overlap_chars,
-    )
+    if settings.storage_backend.lower() == "postgres":
+        from app.retrieval.pgvector_index import PgVectorHybridIndex
+
+        index = PgVectorHybridIndex(
+            database_url=settings.database_url,
+            embedder=embedder,
+            rrf_k=settings.rrf_k,
+            bm25_weight=settings.bm25_weight,
+            vector_weight=settings.vector_weight,
+            chunk_size=settings.chunk_size_chars,
+            chunk_overlap=settings.chunk_overlap_chars,
+        )
+        index.ensure_schema()
+    else:
+        index = HybridSearchIndex(
+            embedder=embedder,
+            rrf_k=settings.rrf_k,
+            bm25_weight=settings.bm25_weight,
+            vector_weight=settings.vector_weight,
+            chunk_size=settings.chunk_size_chars,
+            chunk_overlap=settings.chunk_overlap_chars,
+        )
     cache = SemanticCache(
         similarity_threshold=settings.cache_similarity_threshold,
         ttl_seconds=settings.cache_ttl_seconds,

@@ -1,10 +1,14 @@
 # Agentic RAG & Automated Evaluation Platform (`Python 3.12`)
 
-![Architecture Diagram](docs/architecture.png)
+[![CI](https://github.com/alabahri/agentic-rag-eval-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/alabahri/agentic-rag-eval-platform/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)
+![pgvector](https://img.shields.io/badge/PostgreSQL-pgvector_HNSW_%2B_RLS-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-1E293B?style=flat-square)
 
-Production-grade **Retrieval-Augmented Generation & Automated CI Evaluation Engine** built in Python 3.12 & FastAPI—combining **Hybrid BM25 + 256-dim Dense Vector search fused via Reciprocal Rank Fusion (RRF)**, **tenant-isolated semantic response caching**, **grounding confidence refusal guards**, **SSE token streaming**, and an **automated 12-case golden evaluation suite (`Recall@5`, `MRR`, `Citation Precision`, `Faithfulness`, `Refusal Accuracy`)** designed to gate CI/CD deployments.
+Production-grade **Retrieval-Augmented Generation & Automated CI Evaluation Engine** built in Python 3.12 & FastAPI—combining **Hybrid BM25 + 256-dim Dense Vector search fused via Reciprocal Rank Fusion (RRF)**, **PostgreSQL `pgvector` HNSW + database-enforced `FORCE ROW LEVEL SECURITY`**, **tenant-isolated semantic response caching**, **grounding confidence refusal guards**, **SSE token streaming**, and an **automated 12-case golden evaluation suite (`Recall@5`, `MRR`, `Citation Precision`, `Faithfulness`, `Refusal Accuracy`)** designed to gate CI/CD deployments.
 
-> **Production Postgres Extension:** Includes a ready-to-deploy [`migrations/001_pgvector_schema.sql`](migrations/001_pgvector_schema.sql) defining `pgvector` HNSW cosine indexes (`m=16, ef_construction=64`), `GIN` full-text search indexes, and PostgreSQL Row-Level Security (`FORCE ROW LEVEL SECURITY`) policies for multi-tenant isolation.
+> **Dual Storage Engine:** Runs against an in-memory BM25 + Cosine RRF engine by default (`STORAGE_BACKEND=memory`) for deterministic micro-latency eval/benchmarks, or live **PostgreSQL + `pgvector` (`STORAGE_BACKEND=postgres`)** via [`PgVectorHybridIndex`](app/retrieval/pgvector_index.py) and [`migrations/001_pgvector_schema.sql`](migrations/001_pgvector_schema.sql), verified in CI against `pgvector/pgvector:pg16`.
 
 ---
 
@@ -50,15 +54,15 @@ Measured inside the `python:3.12-slim` Docker container (`docker run --rm agenti
 | **Citation Precision** | **`1.0000`** | `>= 0.85` | **PASS** |
 | **Faithfulness Score** | **`1.0000`** | `>= 0.85` | **PASS** |
 | **Refusal Accuracy** | **`1.0000`** | `>= 1.00` | **PASS** |
-| **Avg Eval Query Latency** | **`0.288 ms`** | — | **PASS** |
+| **Avg Eval Query Latency** | **`0.362 ms`** | — | **PASS** |
 
 ### 2. Retrieval Throughput Benchmark (`python benchmarks/retrieval_bench.py`)
 
 | Workload (`1,000` Chunks, `1,000` Queries) | Throughput | p50 Latency | p95 Latency | p99 Latency |
 |---|---|---|---|---|
-| **Hybrid BM25 + 256d Vector + RRF** | **`53.8 queries/sec`** | **`18.366 ms`** | **`20.847 ms`** | **`24.786 ms`** |
+| **Hybrid BM25 + 256d Vector + RRF** | **`45.0 queries/sec`** | **`20.849 ms`** | **`29.815 ms`** | **`45.645 ms`** |
 
-- **Linter & Test Suite:** `ruff check app tests benchmarks` (**0 issues**), `pytest -v` (**5 / 5 tests passing in 0.68s**, covering chunking/hashing, tenant/category isolation, semantic cache TTL & tenant isolation, golden eval CI gates, and full FastAPI ingest/query/SSE/`/metrics` E2E).
+- **Linter & Test Suite:** `ruff check app tests benchmarks` (**0 issues**), `pytest -v` (**5 passed unit/E2E tests** locally; `test_pgvector_hnsw_hybrid_rrf_and_rls_isolation` executes live in GitHub Actions against `pgvector/pgvector:pg16`).
 
 ---
 
@@ -66,7 +70,7 @@ Measured inside the `python:3.12-slim` Docker container (`docker run --rm agenti
 
 | Method & Path | Description |
 |---|---|
-| `POST /v1/ingest` | Chunks, hashes, and indexes multi-tenant documents into Hybrid BM25 + Vector store |
+| `POST /v1/documents/ingest` | Chunks, hashes, and indexes multi-tenant documents into Hybrid BM25 + Vector store |
 | `POST /v1/query` | Executes cache check -> hybrid RRF search -> grounded response with `[chunk_id]` citations |
 | `POST /v1/query/stream` | Streams grounded tokens and citation metadata over Server-Sent Events (`text/event-stream`) |
 | `POST /v1/eval/run` | Runs the 12-case golden evaluation suite on demand and returns pass/fail diagnostics |

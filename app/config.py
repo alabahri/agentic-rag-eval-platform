@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     cache_max_entries: int = 512
     min_confidence_score: float = 0.012
     default_top_k: int = 5
+    storage_backend: str = "memory"
     database_url: str = "postgresql://postgres:postgres@postgres:5432/rag_eval"
     redis_url: str = "redis://redis:6379/0"
 

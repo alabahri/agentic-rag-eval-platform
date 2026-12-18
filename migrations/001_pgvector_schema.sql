@@ -31,3 +31,32 @@ CREATE INDEX IF NOT EXISTS idx_chunks_tsv_gin
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
   ON document_chunks USING hnsw (embedding vector_cosine_ops)
   WITH (m = 16, ef_construction = 64);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rag_app') THEN
+    CREATE ROLE rag_app NOLOGIN NOBYPASSRLS;
+  END IF;
+END
+$$;
+
+GRANT USAGE ON SCHEMA public TO rag_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON documents, document_chunks TO rag_app;
+
+ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE documents FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS documents_tenant_isolation ON documents;
+CREATE POLICY documents_tenant_isolation ON documents
+  FOR ALL
+  TO rag_app
+  USING (tenant_id = current_setting('app.current_tenant', true))
+  WITH CHECK (tenant_id = current_setting('app.current_tenant', true));
+
+ALTER TABLE document_chunks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_chunks FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS chunks_tenant_isolation ON document_chunks;
+CREATE POLICY chunks_tenant_isolation ON document_chunks
+  FOR ALL
+  TO rag_app
+  USING (tenant_id = current_setting('app.current_tenant', true))
+  WITH CHECK (tenant_id = current_setting('app.current_tenant', true));

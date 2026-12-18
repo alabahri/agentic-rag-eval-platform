@@ -21,6 +21,7 @@ services:
     ports:
       - "8000:8000"
     environment:
+      STORAGE_BACKEND: "postgres"
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/rag_eval
       REDIS_URL: redis://redis:6379/0
       CACHE_SIMILARITY_THRESHOLD: "0.92"

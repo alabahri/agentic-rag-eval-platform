@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint with Ruff
+        run: ruff check app tests benchmarks
+
+      - name: Run Pytest unit & FastAPI E2E suite
+        run: pytest -v
+
+      - name: Enforce Automated RAG Eval Quality Gate
+        run: python -m app.eval.run_eval
+
+      - name: Run Hybrid Search Throughput Benchmark
+        run: python benchmarks/retrieval_bench.py

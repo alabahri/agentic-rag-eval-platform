@@ -8,7 +8,7 @@ dependencies = [
   "fastapi==0.115.12",
   "uvicorn==0.34.0",
   "pydantic==2.10.6",
-  "pydantic-settings==2.8.1",
+  "pydantic-settings==2.16.4",
   "httpx==0.28.1",
 ]
 

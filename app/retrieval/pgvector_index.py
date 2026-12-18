@@ -128,7 +128,7 @@ class PgVectorHybridIndex:
         lexical AS (
           SELECT
             c.chunk_id,
-            ts_rank_cd(c.tsv, plainto_tsquery('english', %s))::float8 AS bm25_score,
+            (ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) * 20.0)::float8 AS bm25_score,
             ROW_NUMBER() OVER (
               ORDER BY ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) DESC
             ) AS bm25_rank
